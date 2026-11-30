@@ -13,6 +13,7 @@ case "${1:-}" in
     echo "Registrerer Git-repoer direkte under repos/ i lokal cplt-konfigurasjon."
     echo "Legger bare til manglende repoer og godkjenner Docker-forslaget hvis godkjenningen mangler."
     echo "Kontrollerer Node i frontend-monorepoet og tilbyr lokal exec-tillatelse for den faktiske binæren."
+    echo "Slår på lokal sandbox.allow_localhost_any og sandbox.allow_jvm_attach for Gradle-daemonen og MockK."
     echo "--list viser kun repoene under repos/ som allerede er registrert."
     echo "--revoke-docker trekker tilbake hovedrepoets Docker-godkjenning uten å endre repo-registreringene."
     echo "Tilbakekallingen gjelder fremtidige økter. Kjørende økter og andre lokale eller globale Docker-tillatelser påvirkes ikke."
@@ -170,6 +171,38 @@ while IFS= read -r repo_path; do
   fi
 done <<< "$repo_output"
 
+gradle_settings_output="$(python3 - "$local_config" <<'PY'
+from pathlib import Path
+import sys
+import tomllib
+
+config_path = Path(sys.argv[1])
+try:
+    with config_path.open("rb") as config_file:
+        config = tomllib.load(config_file)
+except FileNotFoundError:
+    config = {}
+except (OSError, tomllib.TOMLDecodeError):
+    sys.exit(f"[oppsett] Kunne ikke lese lokal cplt-konfigurasjon: {config_path}")
+
+sandbox = config.get("sandbox", {})
+if not isinstance(sandbox, dict):
+    sys.exit("[oppsett] Ugyldig sandbox-seksjon i lokal cplt-konfigurasjon.")
+for key in ("allow_localhost_any", "allow_jvm_attach"):
+    value = sandbox.get(key)
+    if value is not None and not isinstance(value, bool):
+        sys.exit(f"[oppsett] Ugyldig sandbox.{key} i lokal cplt-konfigurasjon.")
+    if value is not True:
+        print(f"sandbox.{key}")
+PY
+)"
+missing_gradle_settings=()
+while IFS= read -r setting; do
+  if [ -n "$setting" ]; then
+    missing_gradle_settings+=("$setting")
+  fi
+done <<< "$gradle_settings_output"
+
 node_output="$(python3 "$SCRIPT_DIR/frontend-node.py" inspect "$ROOT_REPO_DIR")"
 node_runtime="$(python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])["runtime"]))' "$node_output")"
 node_path="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["runtime"]["path"])' "$node_output")"
@@ -255,6 +288,11 @@ else
     info "  $repo_path"
   done
 fi
+if [ "${#missing_gradle_settings[@]}" -eq 0 ]; then
+  info "Lokal sandbox.allow_localhost_any og sandbox.allow_jvm_attach er slått på."
+else
+  info "Lokale innstillinger for Gradle og MockK mangler: ${missing_gradle_settings[*]-}"
+fi
 if [ "$docker_approved" = true ]; then
   info "Docker-forslaget er allerede godkjent for hovedrepoet."
 else
@@ -272,7 +310,8 @@ case "$global_docker" in
     info "Skriptet endrer ikke den globale innstillingen."
     ;;
 esac
-if [ "${#missing_repos[@]}" -eq 0 ] && [ "$docker_approved" = true ] && [ "$node_permitted" = true ]; then
+if [ "${#missing_repos[@]}" -eq 0 ] && [ "$docker_approved" = true ] && [ "$node_permitted" = true ] \
+  && [ "${#missing_gradle_settings[@]}" -eq 0 ]; then
   info "Ingen konfigurasjon må lagres. Ingen skrivekommandoer kjøres."
   exit 0
 fi
@@ -287,6 +326,17 @@ fi
 if [ "${#missing_repos[@]}" -gt 0 ]; then
   info "Registrer ${#missing_repos[@]} manglende repoer. Eksisterende registreringer beholdes."
 fi
+for setting in ${missing_gradle_settings[@]+"${missing_gradle_settings[@]}"}; do
+  case "$setting" in
+    sandbox.allow_localhost_any)
+      info "Slå på lokal sandbox.allow_localhost_any, slik at Gradle-klienten når daemonen på en tilfeldig port."
+      info "Agenten kan da koble seg til alle tjenester som lytter på localhost, for eksempel lokale databaser."
+      ;;
+    sandbox.allow_jvm_attach)
+      info "Slå på lokal sandbox.allow_jvm_attach, slik at MockK og ByteBuddy kan koble seg til test-JVM-en."
+      ;;
+  esac
+done
 if [ "$docker_approved" = false ]; then
   info "Godkjenn Docker-forslaget i $ROOT_REPO_DIR/.cplt.toml lokalt for hovedrepoet."
   info "Docker-tilgangen gjelder hele sandboksøkten som startes fra hovedrepoet, ikke bare testene i repos/."
@@ -312,6 +362,13 @@ case "$answer" in
     exit 0
     ;;
 esac
+
+for setting in ${missing_gradle_settings[@]+"${missing_gradle_settings[@]}"}; do
+  if ! run_cplt display config set --local "$setting" true; then
+    info "$setting kunne ikke lagres. Se feilmeldingen fra cplt over." >&2
+    exit 1
+  fi
+done
 
 python3 "$SCRIPT_DIR/frontend-node.py" verify "$ROOT_REPO_DIR" "$node_runtime"
 if [ "$node_permitted" = false ]; then
@@ -348,4 +405,5 @@ else
   info "Docker-forslaget er godkjent for neste sandboksøkt som startes fra hovedrepoet."
 fi
 info "Du kan trekke tilbake godkjenningen med: ./scripts/setup-cplt-repos.sh --revoke-docker"
+info "Gradle-daemonen og MockK har tilgangene de trenger i sandboksen."
 info "Repoene er registrert. Start en ny cplt-økt fra $ROOT_REPO_DIR."

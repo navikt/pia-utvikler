@@ -57,7 +57,7 @@ Kjør kommandoene fra rotmappen til `pia-utvikler` før du starter Copilot/nav-p
    med `pnpm install --frozen-lockfile` i monorepoet.
    Repoer som allerede finnes, oppdateres med `git pull --ff-only`.
 
-2. Se foreslåtte repo-registreringer, Docker-godkjenning og Node-tillatelse uten å lagre noe:
+2. Se foreslåtte repo-registreringer, Docker-godkjenning, Node-tillatelse og Gradle-innstillinger uten å lagre noe:
 
    ```sh
    bash scripts/setup-cplt-repos.sh --dry-run
@@ -79,6 +79,13 @@ Hvis tillatelsen mangler, tilbyr skriptet lokal `allow.exec` for den konkrete fi
 cplt krever `--force` for denne tillatelsen. Skriptet bruker flagget først etter
 bekreftelsen og forsøker ikke en bredere katalogtillatelse hvis cplt avviser stien.
 Eksisterende tillatelser beholdes.
+
+Skriptet slår også på `sandbox.allow_localhost_any` og `sandbox.allow_jvm_attach` i den
+lokale cplt-konfigurasjonen for prosjektet. Uten den første når ikke `./gradlew` sin egen
+daemon, fordi daemonen lytter på en tilfeldig port på localhost. Den andre trengs når
+MockK og ByteBuddy kobler seg til test-JVM-en. Innstillingene gjelder bare økter som
+startes fra `pia-utvikler`. Med `allow_localhost_any` kan agenten koble seg til alle
+tjenester som lytter på localhost, for eksempel lokale databaser.
 
 ### Før senere utviklingsøkter
 
