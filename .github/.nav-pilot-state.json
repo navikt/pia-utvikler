@@ -1,9 +1,9 @@
 {
   "collection": "nav-pilot",
-  "version": "2026.11.24-054913-14637c8",
+  "version": "2026.11.25-150259-990237d",
   "scope": "repo",
   "source_repo": "navikt/copilot",
-  "source_sha": "0dda7bc9fb5abfbd1f1ae515e1800c0095b68622",
+  "source_sha": "990237d3808f70cef95aa45e38974b98566b1831",
   "installed_at": "2026-10-15T10:40:49Z",
   "files": [
     {
@@ -127,8 +127,8 @@
     },
     {
       "path": ".github/instructions/output-style.instructions.md",
-      "hash": "919ebcfd22f06b2e",
-      "revision": "b4e43f5a8be08fb53310aa952c26c67e0d195b00"
+      "hash": "cd7eac017f0d4d2a",
+      "revision": "990237d3808f70cef95aa45e38974b98566b1831"
     },
     {
       "path": ".github/instructions/performance.instructions.md",
@@ -256,8 +256,8 @@
     },
     {
       "path": ".github/skills/klarsprak/",
-      "hash": "0c29527df9da7db7",
-      "revision": "0dda7bc9fb5abfbd1f1ae515e1800c0095b68622"
+      "hash": "9f7800ba6bd013c1",
+      "revision": "990237d3808f70cef95aa45e38974b98566b1831"
     },
     {
       "path": ".github/skills/kotlin-app-config/",
