@@ -30,6 +30,20 @@ done
 # En vanlig kommando: feiler den, stopper -e skriptet og ERR-trap skriver meldingen.
 nais auth login
 
+if command -v copilot >/dev/null 2>&1; then
+    if IFS= read -r -p "Vil du oppdatere Copilot? [Y/n] " answer; then
+        if [[ "$answer" != "n" && "$answer" != "N" ]]; then
+            copilot update
+        else
+            echo "Hopper over Copilot-oppdateringen."
+        fi
+    else
+        echo "Ingen input. Hopper over Copilot-oppdateringen."
+    fi
+else
+    echo "Copilot er ikke installert. Hopper over oppdateringen."
+fi
+
 # a && b || { ... }: kjør upgrade bare hvis update lyktes. Feiler en av dem, kjøres blokken.
 # Fordi de står i en ||-liste, utløses ikke ERR-trap, så blokken håndterer feilen selv.
 brew update && brew upgrade || {
