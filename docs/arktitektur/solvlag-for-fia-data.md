@@ -1,19 +1,24 @@
-# Sølvlag for rapportering til Datavarehus
+# Sølvlag for analyse av Fia-data
 
 **Status: planlagt, ikke implementert eller verifisert i produksjon.**
 
-Dette er et levende arbeidsdokument for Team Pia og Datavarehus (DVH).
-Det oppsummerer retningen vi har avtalt for et nytt sølvlag i BigQuery, og
-spørsmålene som fortsatt må avklares. Dokumentet er ikke en ferdig datakontrakt
-eller en beskrivelse av dagens produksjonsløsning.
+Dette dokumentet beskriver det planlagte sølvlaget i BigQuery for uthenting og
+analyse av data fra Fia innenfor fire dataområder: Samarbeid, Vurderingsutfall,
+Geografi og Kvartalsbilde. Rapportene til Datavarehus (DVH) er første bruksområde,
+men laget skal kunne gjenbrukes til andre analysebehov.
 
-Sist oppdatert: 7. desember 2026.
+Dokumentet oppsummerer avtalt retning og spørsmål som fortsatt må avklares.
+Det er ikke en ferdig datakontrakt eller en beskrivelse av dagens
+produksjonsløsning.
 
-Ved oppstart og under implementering oppdaterer vi felter, kildekoblinger,
-arbeidsstatus og åpne spørsmål her. Når noe er levert, dokumenterer vi hva som
-faktisk er satt i drift og hvilken historisk dekning som er kontrollert.
+Sist oppdatert: 8. desember 2026.
 
-## Formål og rapporter
+Dokumentet skal bestå etter implementering. Vi oppdaterer det med avklarte
+datakontrakter, faktisk arkitektur og dokumentert historisk dekning.
+Oppgaver, avhengigheter og akseptansekriterier ligger i
+[arbeidsplanen](../arbeidsplaner/solvlag-for-fia-data/README.md).
+
+## Første bruksområde: rapporter til DVH
 
 Team Pia utvikler Fia, med backend i `lydia-api`. Teamet skal samarbeide med DVH
 om et felles rapportgrunnlag for disse tre bestillingene, i denne rekkefølgen:
@@ -91,6 +96,8 @@ Tabellene skal være append-only i den ordinære eksporten: nye leveringer legge
 til, og eksisterende rader oppdateres ikke. Views håndterer gjentatte leveringer
 og gir et entydig lesegrunnlag. Dette gjør omkjøring mulig, men krever at DVH
 bruker de avtalte viewene eller dedupliserer på de samme nøklene.
+Sjeldne rettelser av kvartalsbilder er et eksplisitt unntak: ugyldige rader
+slettes manuelt før korrigerte data eksporteres, som beskrevet under kvartalsbildet.
 
 ## Telling og perioder
 
@@ -173,8 +180,12 @@ tabellen. De trenger ikke eksponere `hendelse_id` for å deduplisere, men feltet
 tas med for sporbarhet.
 
 Manglende historiske koblinger til kildehendelser skal etterregistreres i
-`hendelser_til_samarbeid` før førstegangsinnlastingen, som beskrevet under
-forutsetningene for pålitelig eksport.
+`hendelser_til_samarbeid` før førstegangsinnlastingen. Forberedende kildearbeid
+er beskrevet i [arbeidsplanen](../arbeidsplaner/solvlag-for-fia-data/README.md#forberedende-kildearbeid).
+
+Ved nye slettinger skal koblingen mellom `SLETT_PROSESS` og samarbeidet lagres
+i samme databasetransaksjon som hendelsen og statusendringen. Eksporten skal ikke
+måtte gjette hvilket samarbeid hendelsen gjelder.
 
 **Åpent:** Vi må fortsatt kontrollere om det finnes statusoverganger uten egen
 kildehendelse, blant annet ved avregistrering, og fastsette en stabil nøkkel for
@@ -305,12 +316,21 @@ ved kobling mellom utfall og begrunnelser.
 
 ### Virksomhetens kvartalsbilde
 
-`solv.virksomhet_kvartalsbilde` er en tabell med ett logisk bilde per virksomhet
-per oppdateringskvartal. Den skal inneholde `orgnr`, oppdateringsår/-kvartal,
-hovednæringskode, avledet næring, bransjeprogram, sektor, antall arbeidsforhold,
-kildeversjon og `innlastet_tidspunkt`.
+`solv.virksomhet_kvartalsbilde` inneholder kvartalsbilder for virksomheter som
+har tilknytning til vurderingsutfall og/eller samarbeid. Tabellen bevarer alle
+kvartalene som er eksportert for disse virksomhetene, ikke bare det siste.
+Detaljnivået er ett gyldig bilde per virksomhet per oppdateringskvartal.
+Den skal inneholde `orgnr`, oppdateringsår/-kvartal,
+hovednæringskode, avledet næring, bransjeprogram, sektor, antall arbeidsforhold
+og `innlastet_tidspunkt`.
 Referanseår/-kvartal for statistikken må være eksplisitt og skilles fra
 oppdateringskvartalet.
+
+`solv.virksomhet_kvartalsbilde_siste` er et view med siste tilgjengelige kvartal
+per virksomhet. Viewet velger høyeste oppdateringsår og deretter høyeste
+oppdateringskvartal for hvert `orgnr`. En senere innlasting av et eldre kvartal
+skal ikke overta for et nyere kvartal. Dette er ikke et view for å velge mellom
+rettelsesversjoner innenfor samme kvartal.
 
 Næring, bransjeprogram og sektor kommer fra eller avledes av Brreg-baserte
 opplysninger. Antall arbeidsforhold kommer fra sykefraværsstatistikk fra SSB.
@@ -343,22 +363,20 @@ Sektorverdiene i den undersøkte koden i `pia-sykefravarsstatistikk` er:
 | `3` | `PRIVAT` | Privat og offentlig næringsvirksomhet |
 | `0` | `UKJENT` | Ukjent sektor |
 
-Kvartalsopplysningene kan unntaksvis korrigeres. En korreksjon skal legges til som
-en ny versjon, uten å oppdatere den tidligere raden. Vi planlegger derfor viewet
-`solv.virksomhet_kvartalsbilde_siste`, som viser siste kildeversjon per `orgnr`
-og oppdateringsår/-kvartal, og fjerner gjentatte leveringer av samme versjon.
-«Siste» gjelder versjonen innenfor hvert kvartal, ikke bare nyeste kvartal.
+Korreksjoner av kvartalsbilder skjer svært sjelden. Vi bygger ikke automatisk
+versjonering av slike rettelser i første leveranse. Ved behov skal ugyldige rader
+slettes manuelt fra `virksomhet_kvartalsbilde`, og korrigerte bilder eksporteres
+på nytt for de berørte virksomhetene og kvartalene.
 
-Viewet skal prioritere en ordnet kildeversjon eller et pålitelig
-kildeendringstidspunkt foran `innlastet_tidspunkt`. Versjonen må følge
-opplysningene ved re-eksport, ikke genereres på nytt ved hver levering. En eldre
-versjon som lastes inn senere, skal ikke overta for den korrigerte versjonen.
-Forskjellig faglig innhold med samme versjon skal bli et synlig avvik.
+Før sletting må berørte `orgnr` og kvartaler avgrenses og godkjennes, og
+korrigerte data må være tilgjengelige for reimport. Etterpå kontrolleres det at
+de riktige bildene er erstattet uten duplikater eller tap av andre kvartaler.
+Prosedyren må også hindre at forsinkede leveringer legger tilbake ugyldige data.
+DVH må informeres, slik at eventuelle egne kopier og rapporter blir korrigert;
+inkrementell henting på `innlastet_tidspunkt` alene videreformidler ikke sletting.
 
-**Åpent:** Vi må undersøke om et egnet versjonsgrunnlag finnes i kildene, eller
-må etableres og bevares i Fia. Et view alene kan ikke avgjøre hvilken opplysning
-som er nyest uten dette grunnlaget. Konkrete feltnavn og versjoneringen av det
-samlede bildet må avklares, siden feltene kommer fra ulike kilder.
+**Åpent:** Teknisk håndtering av gjentatte, identiske leveringer ved ordinær
+eksport og omkjøring må avklares. `_siste` løser ikke unikhet i selve tabellen.
 Valg av kvartal i rapportene avklares med DVH.
 
 I første leveranse prioriterer vi siste tilgjengelige virksomhetsopplysninger
@@ -413,8 +431,8 @@ Eksporten skal ikke generere en ny tilfeldig hendelses-ID.
 Det diskuterte SQL-mønsteret er `ROW_NUMBER()` partisjonert på nøkkelen, sortert
 på `innlastet_tidspunkt DESC`, og `QUALIFY ... = 1`. Dette velger én levering av
 samme faglige opplysning. Det er ikke en regel om at siste innlasting alltid er
-den riktige rettelsen. For `virksomhet_kvartalsbilde_siste` må sorteringen i
-tillegg prioritere kildeversjon, som beskrevet under kvartalsbildet.
+den riktige rettelsen. `virksomhet_kvartalsbilde_siste` har en annen oppgave:
+å velge siste tilgjengelige kvartal per virksomhet.
 
 Samme nøkkel med forskjellig faglig innhold må gi et synlig avvik eller følge en
 avtalt versjoneringsregel. En forsinket batch skal ikke overta for en nyere
@@ -431,12 +449,9 @@ Hvis DVH henter inkrementelt etter `innlastet_tidspunkt`, må også DVHs innlast
 håndtere gjentatte leveringer med de avtalte nøklene. Hvordan dette gjøres,
 avtales med DVH.
 
-**Må avklares senere: deduplisering ved ny import av virksomhetsmetadata**
-
-Ny import av virksomhetsmetadata er et svært sjeldent tilfelle. Vi utsetter
-derfor beslutningen om deduplisering ved slik ny import. Ved behov kan vi vurdere
-å slette de berørte dataene i BigQuery og kjøre importen på nytt manuelt. Før
-sletting må vi avklare hvilke data det gjelder, og sikre at de kan gjenopprettes.
+For korrigerte kvartalsbilder er manuell sletting av ugyldige rader og ny eksport
+valgt fremfor automatisk versjonsvalg. Prosedyren er beskrevet under kvartalsbildet.
+Hvordan ordinære gjentatte leveringer skal håndteres teknisk, er fortsatt åpent.
 
 ## Historisk start og førstegangsinnlasting
 
@@ -481,59 +496,7 @@ Kodekartleggingen viser at avregistrering under bestemte vilkår kan slette
 samarbeid, saker, hendelser, årsaker og begrunnelser fysisk fra databasen.
 Datadekningen må undersøkes før vi lover komplette tall fra nullpunktet.
 
-## Forutsetninger for pålitelig eksport
-
-Disse oppgavene gjelder kildegrunnlaget i Fia og må gjennomføres før historisk
-samarbeidseksport kan godkjennes. De er planlagt, ikke implementert.
-
-### Lagre kobling ved nye slettinger
-
-Når Fia behandler `DELETE` på
-`NY_FLYT_API_PATH/virksomhet/{orgnummer}/samarbeidsperiode/{saksnummer}/samarbeid/{samarbeidId}`,
-skal `hendelseId` for `SLETT_PROSESS` og `samarbeidId` lagres sammen i
-`hendelser_til_samarbeid`, i samme databasetransaksjon som slettingen og hendelsen.
-
-Dette er en manglende kobling i dagens tilstandsmaskin som skal rettes uavhengig
-av sølvlaget. Rettingen hindrer nye hull, men fyller ikke historiske hull.
-
-### Etterregistrere historiske opprettelser
-
-Vi trenger et program som finner manglende koblinger mellom `NY_PROSESS` og
-samarbeidet hendelsen opprettet. Eldre Fia-versjoner lagret ikke koblingen.
-Programmet skal kjøres manuelt gjennom `pia-jobbsender` og lagre godkjente
-koblinger i `hendelser_til_samarbeid`.
-
-Opprettelsestidspunktene til hendelsen og samarbeidet er mulige holdepunkter,
-sammen med tilhørende sak. Reglene skal utformes når oppgaven detaljeres.
-Formålet er blant annet å identifisere starthendelsene til samarbeid som var
-aktive ved nullpunktet.
-
-### Etterregistrere historiske avslutninger og slettinger
-
-Tilsvarende må manglende koblinger for `SLETT_PROSESS`, `AVBRYT_PROSESS` og
-`FULLFØR_PROSESS` finnes og lagres i `hendelser_til_samarbeid`. Disse trengs for å
-rekonstruere aktiv beholdning ved nullpunktet og senere statusendringer.
-
-Dette kan gjøres i samme program som opprettelsene dersom det er hensiktsmessig,
-eller i separate jobber. Kjøringen skal være manuell gjennom `pia-jobbsender`.
-
-### Krav til historisk kobling
-
-Tidsnærhet alene beviser ikke at en hendelse tilhører et bestemt samarbeid,
-særlig når samme sak har flere samarbeid. Programmet må ha tørrkjøring som viser
-foreslåtte koblinger, manglende treff og tvetydige treff før noe lagres.
-
-Bare treff som oppfyller avtalte entydighetskrav, skal kunne lagres automatisk.
-Øvrige treff må avklares manuelt eller stå som dokumenterte hull, ikke lagres som
-«mest sannsynlige» fakta. Kontrollen må også ta hensyn til rekkefølgen i
-samarbeidets livsløp.
-
-Omkjøring skal ikke gi duplikatkoblinger eller overskrive eksisterende koblinger.
-Etterregistreringen skal bevare opprinnelige hendelses-ID-er og tidspunkter.
-Antall koblede og uløste hendelser må avstemmes før samarbeidshistorikken
-eksporteres.
-
-## Planlagt dataflyt og arbeid
+## Planlagt dataflyt
 
 ```text
 Manuell workflow i pia-jobbsender
@@ -555,66 +518,17 @@ i seg selv en garanti for at Kafka-meldingen ble levert. Synlige eksportfeil,
 avstemming og gjenkjørbar eksport må inngå i løsningen. Vi har ikke besluttet å
 innføre en annen leveringsarkitektur.
 
-Alle oppgavene nedenfor er planlagt, ikke levert. Kildeoppryddingen kommer før
-godkjenning av historisk innlasting; øvrig utvikling kan gjøres parallelt der
-oppgavene ikke avhenger av de reparerte koblingene.
+## Driftskrav
 
-### Forberedende kildearbeid
+Eksportfeil, forsinkelse og batchenes faktiske fullføring skal være synlige.
+En vellykket workflow i jobbsenderen betyr ikke at alle rader er lagret i
+BigQuery. Ny eksport skal kunne stoppes uten å stoppe eksisterende flyt, og
+re-eksport skal bruke samme nøkler og faglige tidspunkter.
 
-- [ ] Lagre koblingen mellom nye `SLETT_PROSESS`-hendelser og samarbeid i tilstandsmaskinen.
-- [ ] Lage manuell jobb med tørrkjøring for å etterregistrere manglende `NY_PROSESS`-koblinger, inkludert eldre opprettelser som trengs for nullpunktet.
-- [ ] Lage støtte i samme eller en egen manuell jobb for manglende `SLETT_PROSESS`-, `AVBRYT_PROSESS`- og `FULLFØR_PROSESS`-koblinger.
-- [ ] Gjøre oppryddingsjobbene tilgjengelige via `pia-jobbsender`, kontrollere tvetydige treff og gjennomføre godkjent etterregistrering.
-- [ ] Kontrollere databasens tidsrepresentasjon og avstemme historisk kildegrunnlag, inkludert beholdningen av aktive samarbeid ved `2026-04-28 00:00:00` i `Europe/Oslo`.
-
-### Etablere og fylle sølvlaget
-
-- [ ] Fastsette telleregler og dokumenterte hull i datadekningen med DVH.
-- [ ] Definere datakontrakter og nøkler, særlig positivt vurderingsutfall og samarbeidsoverganger uten koblet hendelse.
-- [ ] Opprette nytt BigQuery-dataset med tabeller, versjonsstyrte views og avtalte tilganger.
-- [ ] Utvide `pia-bigquery-sink` og nødvendig Kafka-oppsett for den nye eksporten, uten å endre gammel eksport.
-- [ ] Lage batch for samarbeidshistorikk, inngående beholdning og vurderingsutfall med begrunnelser.
-- [ ] Lage førstegangseksport av kvartalsopplysninger og geografi.
-- [ ] Koble på løpende eksport via observers og relevante importer av virksomhetsopplysninger.
-- [ ] Registrere jobber i `ia-felles`, koble dem til `Jobblytter` og gjøre dem tilgjengelige i workflowen i `pia-jobbsender`.
-- [ ] Gjennomføre kontrollert innlasting, avstemming og overlevering av lesegrunnlag til DVH.
-
-Antall eksportjobber og fordelingen mellom dem fastsettes når oppgavene
-detaljeres. Vi starter ikke med detaljerte funksjonsnavn.
-
-## Innføring og kontroller
-
-Sink og BigQuery-strukturer må være klare før ny løpende eksport aktiveres.
-Deretter aktiveres løpende eksport før historisk batch kjøres. Et avtalt
-skjæringstidspunkt og stabile nøkler skal håndtere overlapp uten hull eller
-dobbeltelling.
-
-Før DVH tar grunnlaget i bruk, må vi kontrollere at:
-
-- To kjøringer av samme batch gir uendrede tellinger i viewene.
-- En forsinket `AKTIV`-levering ikke gjør et avsluttet samarbeid aktivt igjen.
-- Et senere slettet samarbeid fortsatt teller i den aktive perioden før slettingen, men ikke fra og med slettetidspunktet.
-- Forskjellige vurderinger av samme `orgnr` beholdes, også ved ulike utfall.
-- Flere begrunnelser ikke øker antall vurderinger.
-- Inngående aktive samarbeid ved startgrensen er med.
-- Opprinnelige starthendelser før nullpunktet er med for disse samarbeidene.
-- Samarbeid avsluttet før eller ved nullpunktet ikke inngår i første leveranse.
-- Etterregistrerte hendelseskoblinger er entydige og uløste tilfeller synlige.
-- Manglende startdata, kildekoblinger og uventede kodeverdier blir synlige.
-- Positivt vurderingsutfall ikke forveksles med hvert ekstra samarbeid.
-- Opprettelse av S1, sletting av S1 og opprettelse av S2 på samme sak gir bare ett positivt vurderingsutfall, både historisk og løpende.
-- Samtidige opprettelser på samme sak ikke gir flere positive vurderingsutfall.
-- Første samarbeid før nullpunktet ikke erstattes av et senere samarbeid som positivt vurderingsutfall etter nullpunktet.
-- Re-eksport av eldre geografi ikke erstatter nyere opplysninger.
-
-Vi trenger oversikt over eksportfeil, forsinkelse og batchenes faktiske
-fullføring. En vellykket workflow i jobbsenderen betyr ikke at alle rader er
-lagret i BigQuery.
-
-Ved problemer skal ny eksport kunne stoppes uten å stoppe eksisterende flyt.
-Etter retting kan data eksporteres på nytt med samme nøkler. Behov for å rette
-allerede eksporterte feilopplysninger må avklares separat; deduplisering alene
-løser ikke dette.
+Førstegangsinnlasting, avstemming og kontroll av overlapp er beskrevet i
+[arbeidsplanen](../arbeidsplaner/solvlag-for-fia-data/README.md).
+Deduplisering alene retter ikke allerede eksporterte feilopplysninger;
+slike rettelser må følge en avtalt prosedyre.
 
 ## Åpne beslutninger før implementering
 
@@ -627,7 +541,7 @@ Dette er de viktigste gjenstående spørsmålene, ikke nye avtalte funksjoner:
 | Tidsregler | Databasens tidsrepresentasjon, historisk beholdning og kvartalskobling. DVH og rapportbestiller velger månedsslutt og/eller aktivitet i måneden for rapport 1; dette krever ikke endring i planlagt sølvdesign eller eksport. |
 | Fysisk sletting | Om historiske data som er fysisk fjernet fra Fia fortsatt kan hentes |
 | Klassifisering | DVH må avklare om `antall_arbeidsforhold` dekker rapportenes størrelsesmål og velge rapportbegrep; sølv beholder kildeverdien som arbeidsforhold. Ved eventuell historisk tilbakefylling må felt- og periodedekning i `pia-sykefravarsstatistikk.virksomhet_metadata` kontrolleres; første leveranse prioriterer tydelig merket bruk av siste tilgjengelige opplysninger der kvartalsbilder mangler. |
-| Rettelser | Kildeversjon eller pålitelig endringstidspunkt for korrigerte kvartalsbilder, og håndtering av motstridende innhold med samme versjon |
+| Kvartalsbilder | Teknisk håndtering av ordinære gjentatte leveringer. Sjeldne korreksjoner håndteres med avgrenset og godkjent manuell sletting og reimport, inkludert samordning med DVHs kopier. |
 | Geografi | Pålitelig kilde for mottakstidspunkt og første fullstendige innlasting |
 | DVH-kontrakt | Views som skal konsumeres, inkrementell henting, tilgang, kontroll av datadekning og dokumentasjon i rapportene |
 
