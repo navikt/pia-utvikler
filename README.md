@@ -37,6 +37,9 @@ for å bytte til HTTPS utenfor sandboksen.
 Teamets prosjekter er egne Git-repoer under `repos/`. Skriptet registrerer dem i
 `sandbox.repo_dirs` i den lokale cplt-konfigurasjonen for `pia-utvikler`, slik at cplt
 kjenner dem som repoer i arbeidsområdet. Å klone `pia-utvikler` alene registrerer dem ikke.
+
+Bruk [agentfilene fra `pia-utvikler`](.github/instructions/pia-repos.instructions.md)
+for alt arbeid i disse repoene.
 Skriptet kloner ingen repoer og endrer ikke kildekoden.
 
 ### Slik kjører du skriptet
@@ -196,11 +199,9 @@ Den bruker prod-copy når prosjektet har det, ellers eksisterende deploy-løp.
 
 ### Ta skillen i bruk
 
-1. Kopier mappen `.github/skills/pia-datafortelling-avhengighetsoppgradering`
-   fra dette repoet til `.github/skills/` i datafortelling-prosjektet.
-2. Åpne målprosjektet i VS Code med GitHub Copilot, eller start Copilot CLI
-   fra prosjektmappen. Start en ny samtale etter kopieringen.
-3. Be assistenten:
+1. Ha datafortelling-prosjektet under `repos/`.
+2. Åpne `pia-utvikler` i VS Code med GitHub Copilot, eller start Copilot CLI fra roten av `pia-utvikler`.
+3. Oppgi målrepoet og be assistenten:
 
 > Bruk pia-datafortelling-avhengighetsoppgradering til neste
 > vedlikeholdsrunde. Start med å kartlegge HIGH-sårbarheter og avklare
