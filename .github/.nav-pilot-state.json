@@ -1,9 +1,9 @@
 {
   "collection": "nav-pilot",
-  "version": "2026.12.10-183808-0a27824",
+  "version": "2026.12.14-110923-4ab6e7a",
   "scope": "repo",
   "source_repo": "navikt/copilot",
-  "source_sha": "0a278248baf2acfa16a2e8c41eadbfdc2fa6f192",
+  "source_sha": "4ab6e7a4c4eb6e558f0d8e734e2127a76f021693",
   "installed_at": "2026-10-15T10:40:49Z",
   "files": [
     {
@@ -320,8 +320,8 @@
     },
     {
       "path": ".github/skills/repo-baseline-audit/",
-      "hash": "29cc5b3a70851d4d",
-      "revision": "4fe84bd06519c9c736f906ffb58c31b667ea3b84"
+      "hash": "f31a71ecf86ea08b",
+      "revision": "4ab6e7a4c4eb6e558f0d8e734e2127a76f021693"
     },
     {
       "path": ".github/skills/repo-pii-audit/",
@@ -342,6 +342,10 @@
       "path": ".github/skills/security-review/",
       "hash": "a257c55be44869a7",
       "revision": "4fe84bd06519c9c736f906ffb58c31b667ea3b84"
+    },
+    {
+      "path": ".github/skills/security-triage/",
+      "hash": "7f6dd7bba623acc3"
     },
     {
       "path": ".github/skills/spring-boot-scaffold/",
