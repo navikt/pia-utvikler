@@ -1,9 +1,9 @@
 {
   "collection": "nav-pilot",
-  "version": "2026.12.10-081902-cb0899b",
+  "version": "2026.12.10-183808-0a27824",
   "scope": "repo",
   "source_repo": "navikt/copilot",
-  "source_sha": "4fe84bd06519c9c736f906ffb58c31b667ea3b84",
+  "source_sha": "0a278248baf2acfa16a2e8c41eadbfdc2fa6f192",
   "installed_at": "2026-10-15T10:40:49Z",
   "files": [
     {
@@ -43,9 +43,9 @@
     },
     {
       "path": ".github/agents/nav-pilot.agent.md",
-      "hash": "f51e315558294a29",
-      "revision": "511dbc3440fda9eabbd4202bbba07535fff2803f",
-      "base_hash": "f51e315558294a29"
+      "hash": "b782e7bd39cfcf5f",
+      "revision": "0a278248baf2acfa16a2e8c41eadbfdc2fa6f192",
+      "base_hash": "b782e7bd39cfcf5f"
     },
     {
       "path": ".github/agents/research.agent.md",
@@ -102,8 +102,8 @@
     },
     {
       "path": ".github/instructions/deliberate-ai-use.instructions.md",
-      "hash": "3161ac94c9860f28",
-      "revision": "511dbc3440fda9eabbd4202bbba07535fff2803f"
+      "hash": "a0f816ce098e9c6e",
+      "revision": "0a278248baf2acfa16a2e8c41eadbfdc2fa6f192"
     },
     {
       "path": ".github/instructions/docker.instructions.md",
@@ -137,8 +137,8 @@
     },
     {
       "path": ".github/instructions/output-style.instructions.md",
-      "hash": "792e5b8412cbbf2a",
-      "revision": "511dbc3440fda9eabbd4202bbba07535fff2803f"
+      "hash": "02de78cdde7bbc37",
+      "revision": "0a278248baf2acfa16a2e8c41eadbfdc2fa6f192"
     },
     {
       "path": ".github/instructions/performance.instructions.md",
@@ -197,8 +197,8 @@
     },
     {
       "path": ".github/skills/deliberate-ai-use/",
-      "hash": "dff4c7d10f2f549e",
-      "revision": "4fe84bd06519c9c736f906ffb58c31b667ea3b84"
+      "hash": "8da9d7d43f160dc5",
+      "revision": "0a278248baf2acfa16a2e8c41eadbfdc2fa6f192"
     },
     {
       "path": ".github/skills/dependency-upgrade/",
